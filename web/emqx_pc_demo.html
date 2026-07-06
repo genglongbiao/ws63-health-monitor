@@ -6,10 +6,10 @@
   <title>WS63 智慧康养监测 · 演示</title>
   <script>
     window._AMapSecurityConfig = {
-      securityJsCode: "YOUR_AMAP_SECURITY_CODE"
+      securityJsCode: "6913ce5cd574db9a0c8923a0b62bf490"
     };
   </script>
-  <script src="https://webapi.amap.com/maps?v=2.0&key=YOUR_AMAP_WEB_KEY"></script>
+  <script src="https://webapi.amap.com/maps?v=2.0&key=8d5b5a3308306a430f4f6cf65c7d1dbc"></script>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
@@ -543,16 +543,16 @@
 
       <section class="card">
         <div class="card-head">
-          <h2>姿态 Roll</h2>
-          <small>MPU6050</small>
+          <h2>姿态 Pitch</h2>
+          <small>MPU6050 · 跌倒阈值 &lt;30° 或 &gt;140°</small>
         </div>
         <div class="card-body roll-wrap">
           <div class="roll-gauge" aria-hidden="true">
-            <div id="rollNeedle" class="roll-needle"></div>
+            <div id="pitchNeedle" class="roll-needle"></div>
           </div>
           <div>
-            <div id="rollValue" class="roll-value">--</div>
-            <div class="roll-caption">横滚角 · 侧倾监测</div>
+            <div id="pitchValue" class="roll-value">--</div>
+            <div class="roll-caption">俯仰角 · 跌倒监测</div>
           </div>
         </div>
       </section>
@@ -661,9 +661,9 @@
 
   <script>
     const MQTT = {
-      url: "wss://YOUR_EMQX_HOST:8084/mqtt",
-      username: "YOUR_MQTT_USERNAME",
-      password: ""
+      url: "wss://q6fd6811.ala.cn-hangzhou.emqxsl.cn:8084/mqtt",
+      username: "pc_helper",
+      password: "123456"
     };
 
     const $ = (id) => document.getElementById(id);
@@ -671,8 +671,8 @@
     const connDot = $("connDot");
     const connText = $("connText");
     const clockEl = $("clock");
-    const rollValue = $("rollValue");
-    const rollNeedle = $("rollNeedle");
+    const pitchValue = $("pitchValue");
+    const pitchNeedle = $("pitchNeedle");
     const fallValue = $("fallValue");
     const fallCard = $("fallCard");
     const fallSeq = $("fallSeq");
@@ -746,34 +746,39 @@
       return `${num.toFixed(2)}°`;
     }
 
-    function setRoll(roll) {
-      const num = Number(roll);
+    function setPitch(pitch) {
+      const num = Number(pitch);
       if (!Number.isFinite(num)) {
-        rollValue.textContent = "--";
-        rollNeedle.style.transform = "rotate(0deg)";
+        pitchValue.textContent = "--";
+        pitchNeedle.style.transform = "rotate(0deg)";
         return;
       }
-      rollValue.textContent = formatAngle(num);
-      const clamped = Math.max(-45, Math.min(45, num));
-      rollNeedle.style.transform = `rotate(${clamped}deg)`;
+      pitchValue.textContent = formatAngle(num);
+      const clamped = Math.max(0, Math.min(180, num));
+      pitchNeedle.style.transform = `rotate(${clamped - 90}deg)`;
     }
 
-    function updateRollAndFall(data) {
-      if (data.roll !== undefined) {
-        setRoll(data.roll);
+    function updatePitchAndFall(data) {
+      if (data.pitch !== undefined) {
+        setPitch(data.pitch);
       }
 
       if (data.fall !== undefined) {
         const isFall = data.fall === true || data.fall === 1 || data.fall === "true";
         fallCard.classList.toggle("alarm", isFall);
-        fallValue.textContent = isFall ? "已跌倒" : "正常";
+        const pitchNum = Number(data.pitch);
+        if (Number.isFinite(pitchNum)) {
+          fallValue.textContent = isFall ? `已跌倒 (${pitchNum.toFixed(1)}°)` : `正常 (${pitchNum.toFixed(1)}°)`;
+        } else {
+          fallValue.textContent = isFall ? "已跌倒" : "正常";
+        }
       }
 
       if (data.seq !== undefined) {
         fallSeq.textContent = `序号 ${data.seq}`;
       }
 
-      if (data.roll !== undefined || data.fall !== undefined) {
+      if (data.pitch !== undefined || data.fall !== undefined) {
         lastUpdate.textContent = `最后更新：${nowTime()}`;
       }
     }
@@ -972,7 +977,7 @@
       try {
         const data = JSON.parse(message.toString());
         if (typeof data.device === "string") applyDeviceField(data.device);
-        updateRollAndFall(data);
+        updatePitchAndFall(data);
         updatePpg(data);
         updateLight(data);
         updateLocation(data);

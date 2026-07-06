@@ -6,10 +6,10 @@
   <title>EMQX MQTT 验证助手</title>
   <script>
     window._AMapSecurityConfig = {
-      securityJsCode: "YOUR_AMAP_SECURITY_CODE"
+      securityJsCode: "6913ce5cd574db9a0c8923a0b62bf490"
     };
   </script>
-  <script src="https://webapi.amap.com/maps?v=2.0&key=YOUR_AMAP_WEB_KEY"></script>
+  <script src="https://webapi.amap.com/maps?v=2.0&key=8d5b5a3308306a430f4f6cf65c7d1dbc"></script>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
@@ -806,7 +806,7 @@
     <div class="topbar">
       <div class="title">
         <h1>EMQX MQTT 验证助手</h1>
-        <p>YOUR_EMQX_HOST</p>
+        <p>q6fd6811.ala.cn-hangzhou.emqxsl.cn</p>
       </div>
       <div class="status" aria-live="polite">
         <i id="statusDot" class="dot"></i>
@@ -828,7 +828,7 @@
             <div class="form-grid">
               <div class="field full">
                 <label for="brokerUrl">Broker URL</label>
-                <input id="brokerUrl" value="wss://YOUR_EMQX_HOST:8084/mqtt" autocomplete="off">
+                <input id="brokerUrl" value="wss://q6fd6811.ala.cn-hangzhou.emqxsl.cn:8084/mqtt" autocomplete="off">
               </div>
               <div class="field">
                 <label for="clientId">Client ID</label>
@@ -844,7 +844,7 @@
               </div>
               <div class="field">
                 <label for="password">Password</label>
-                <input id="password" type="password" value="" autocomplete="off" placeholder="YOUR_MQTT_PASSWORD">
+                <input id="password" type="password" value="123456" autocomplete="off">
               </div>
             </div>
             <div class="actions">
@@ -912,7 +912,7 @@
             <h2>MPU6050 姿态</h2>
             <div class="angle-grid">
               <div class="angle-box">
-                <span>Pitch</span>
+                <span>Pitch · 跌倒轴</span>
                 <strong id="pitchValue">--</strong>
               </div>
               <div class="angle-box">
@@ -928,9 +928,10 @@
 
           <div id="fallPanel" class="fall-panel">
             <div>
-              <span>跌倒状态</span>
+              <span>跌倒状态 · Pitch</span>
               <strong id="fallValue">等待数据</strong>
             </div>
+            <small id="fallPitchHint">阈值：&lt;30° 或 &gt;140°</small>
             <small id="lastUpdate">最后更新：--</small>
           </div>
 
@@ -1445,9 +1446,14 @@
       rollValue.textContent = formatAngle(data.roll);
       yawValue.textContent = formatAngle(data.yaw);
 
+      const pitchNum = Number(data.pitch);
       const isFall = data.fall === true || data.fall === 1 || data.fall === "true";
       fallPanel.classList.toggle("alarm", isFall);
-      fallValue.textContent = isFall ? "已跌倒" : "正常";
+      if (Number.isFinite(pitchNum)) {
+        fallValue.textContent = isFall ? `已跌倒 (${pitchNum.toFixed(1)}°)` : `正常 (${pitchNum.toFixed(1)}°)`;
+      } else {
+        fallValue.textContent = isFall ? "已跌倒" : "正常";
+      }
       lastUpdate.textContent = `最后更新：${nowTime()}${data.seq !== undefined ? `  序号：${data.seq}` : ""}`;
     }
 

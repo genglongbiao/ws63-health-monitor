@@ -302,8 +302,9 @@
 
     <section>
       <div id="fallCard" class="fall-card">
-        <span>跌倒状态</span>
+        <span>跌倒状态 · Pitch</span>
         <strong id="fallValue">等待数据</strong>
+        <small id="fallPitchHint">阈值：&lt;30° 或 &gt;140°</small>
         <small id="lastUpdate">最后更新：--</small>
       </div>
     </section>
@@ -312,7 +313,7 @@
       <div class="content">
         <div class="angle-grid">
           <div class="angle">
-            <span>Pitch</span>
+            <span>Pitch · 跌倒轴</span>
             <strong id="pitchValue">--</strong>
           </div>
           <div class="angle">
@@ -350,7 +351,7 @@
       <div class="content form">
         <div>
           <label for="broker">Broker URL</label>
-          <input id="broker" value="wss://YOUR_EMQX_HOST:8084/mqtt">
+          <input id="broker" value="wss://q6fd6811.ala.cn-hangzhou.emqxsl.cn:8084/mqtt">
         </div>
         <div>
           <label for="clientId">Client ID</label>
@@ -475,9 +476,14 @@
         rollValue.textContent = formatAngle(data.roll);
         yawValue.textContent = formatAngle(data.yaw);
 
+        const pitchNum = Number(data.pitch);
         const isFall = data.fall === true || data.fall === 1 || data.fall === "true";
         fallCard.classList.toggle("alarm", isFall);
-        fallValue.textContent = isFall ? "已跌倒" : "正常";
+        if (Number.isFinite(pitchNum)) {
+          fallValue.textContent = isFall ? `已跌倒 (${pitchNum.toFixed(1)}°)` : `正常 (${pitchNum.toFixed(1)}°)`;
+        } else {
+          fallValue.textContent = isFall ? "已跌倒" : "正常";
+        }
         lastUpdate.textContent = `最后更新：${nowTime()}${data.seq !== undefined ? `  序号：${data.seq}` : ""}`;
       }
 
@@ -516,7 +522,7 @@
       client = mqtt.connect(broker.value.trim(), {
         clientId: cid,
         username: "mobile_h5",
-        password: "",
+        password: "123456",
         clean: true,
         keepalive: 60,
         connectTimeout: 10000,

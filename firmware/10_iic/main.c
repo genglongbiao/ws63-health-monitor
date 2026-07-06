@@ -865,7 +865,7 @@ static void mpu6050_task(void *arg)
 
 
 
-        bool fall_raw = (roll < 10.0f);
+        bool fall_raw = (pitch < 30.0f) || (pitch > 140.0f);
 
         if (fall_raw) {
 
