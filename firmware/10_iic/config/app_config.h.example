@@ -1,0 +1,25 @@
+/*
+ * Copy this file to app_config.h and fill in your own values before building.
+ *   cp config/app_config.h.example config/app_config.h
+ */
+#ifndef APP_CONFIG_H
+#define APP_CONFIG_H
+
+/* WiFi */
+#define CONFIG_WIFI_SSID                "YOUR_WIFI_SSID"
+#define CONFIG_WIFI_PWD                 "YOUR_WIFI_PASSWORD"
+
+/* MQTT (EMQX Cloud or self-hosted broker) */
+#define MQTT_BROKER_URI                 "ssl://YOUR_EMQX_HOST:8883"
+#define MQTT_CLIENT_ID                  "ws63_001"
+#define MQTT_USERNAME                   "YOUR_MQTT_USERNAME"
+#define MQTT_PASSWORD                   "YOUR_MQTT_PASSWORD"
+#define MQTT_TOPIC_UP                   "ws63/001/up"
+#define MQTT_TOPIC_STATUS               "ws63/001/status"
+#define MQTT_TOPIC_DOWN                 "ws63/001/down"
+
+/* 4G DTU SMS fallback (optional) */
+#define SMS_PHONE_NUMBER                "YOUR_PHONE_NUMBER"
+#define SMS_FALL_TEXT                   "fall detected"
+
+#endif /* APP_CONFIG_H */

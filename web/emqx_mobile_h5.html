@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>WS63 姿态监测</title>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7fb;
+      --panel: #ffffff;
+      --line: #d8e0ea;
+      --text: #18222f;
+      --muted: #657386;
+      --blue: #1f62b2;
+      --green: #167a55;
+      --green-soft: #e2f4ec;
+      --red: #b82d32;
+      --red-soft: #fde5e7;
+      --shadow: 0 14px 30px rgba(22, 38, 60, 0.09);
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background:
+        linear-gradient(180deg, rgba(31, 98, 178, 0.12), transparent 240px),
+        var(--bg);
+      min-width: 320px;
+    }
+
+    button,
+    input,
+    textarea {
+      font: inherit;
+    }
+
+    .app {
+      width: min(100vw - 24px, 560px);
+      margin: 0 auto;
+      padding: 18px 0 max(22px, env(safe-area-inset-bottom));
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 25px;
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    header p {
+      margin: 6px 0 0;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      white-space: nowrap;
+      min-height: 42px;
+    }
+
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .dot.on {
+      background: var(--green);
+      box-shadow: 0 0 0 5px rgba(22, 122, 85, 0.12);
+    }
+
+    .dot.err {
+      background: var(--red);
+      box-shadow: 0 0 0 5px rgba(184, 45, 50, 0.12);
+    }
+
+    .status span {
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    section {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .content {
+      padding: 14px;
+    }
+
+    .fall-card {
+      padding: 18px;
+      background: var(--green-soft);
+    }
+
+    .fall-card.alarm {
+      background: var(--red-soft);
+    }
+
+    .fall-card span {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .fall-card strong {
+      display: block;
+      margin-top: 12px;
+      color: var(--green);
+      font-size: 44px;
+      line-height: 1;
+    }
+
+    .fall-card.alarm strong {
+      color: var(--red);
+    }
+
+    .fall-card small {
+      display: block;
+      margin-top: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .angle-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 9px;
+    }
+
+    .angle {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px 8px;
+      background: #f8fafc;
+      min-height: 84px;
+      text-align: center;
+    }
+
+    .angle span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .angle strong {
+      display: block;
+      margin-top: 11px;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .form {
+      display: grid;
+      gap: 10px;
+    }
+
+    label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      margin-bottom: 5px;
+    }
+
+    input,
+    textarea {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 11px;
+      outline: none;
+      min-height: 42px;
+      color: var(--text);
+      background: #fff;
+    }
+
+    textarea {
+      min-height: 88px;
+      resize: vertical;
+      font-family: Consolas, "Courier New", monospace;
+      line-height: 1.45;
+    }
+
+    input:focus,
+    textarea:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(31, 98, 178, 0.12);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 9px;
+    }
+
+    button {
+      border: 0;
+      border-radius: 6px;
+      padding: 11px 12px;
+      min-height: 44px;
+      color: #fff;
+      background: var(--blue);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+    }
+
+    .danger {
+      background: var(--red);
+    }
+
+    .quick {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .quick button {
+      color: var(--text);
+      background: #eef3f8;
+      font-size: 13px;
+      padding: 10px 8px;
+    }
+
+    .log {
+      height: 190px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fbfcfe;
+      padding: 8px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (max-width: 420px) {
+      .app {
+        width: calc(100vw - 18px);
+      }
+
+      header {
+        flex-direction: column;
+      }
+
+      .status {
+        width: 100%;
+      }
+
+      .angle-grid,
+      .quick {
+        grid-template-columns: 1fr;
+      }
+
+      .angle {
+        text-align: left;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div>
+        <h1>WS63 姿态监测</h1>
+        <p>EMQX · ws63/001/up</p>
+      </div>
+      <div class="status">
+        <i id="dot" class="dot"></i>
+        <span id="status">未连接</span>
+      </div>
+    </header>
+
+    <section>
+      <div id="fallCard" class="fall-card">
+        <span>跌倒状态</span>
+        <strong id="fallValue">等待数据</strong>
+        <small id="lastUpdate">最后更新：--</small>
+      </div>
+    </section>
+
+    <section>
+      <div class="content">
+        <div class="angle-grid">
+          <div class="angle">
+            <span>Pitch</span>
+            <strong id="pitchValue">--</strong>
+          </div>
+          <div class="angle">
+            <span>Roll</span>
+            <strong id="rollValue">--</strong>
+          </div>
+          <div class="angle">
+            <span>Yaw</span>
+            <strong id="yawValue">--</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="content">
+        <div class="angle-grid">
+          <div class="angle">
+            <span>心率</span>
+            <strong id="hrValue">-</strong>
+          </div>
+          <div class="angle">
+            <span>血氧</span>
+            <strong id="spo2Value">-</strong>
+          </div>
+          <div class="angle">
+            <span>PPG</span>
+            <strong id="ppgStatusValue">--</strong>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="content form">
+        <div>
+          <label for="broker">Broker URL</label>
+          <input id="broker" value="wss://YOUR_EMQX_HOST:8084/mqtt">
+        </div>
+        <div>
+          <label for="clientId">Client ID</label>
+          <input id="clientId">
+        </div>
+        <div class="actions">
+          <button id="connectBtn">连接</button>
+          <button id="disconnectBtn" class="danger" disabled>断开</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="content form">
+        <div>
+          <label for="payload">下发到 ws63/001/down</label>
+          <textarea id="payload">{"cmd":"status","from":"mobile_h5"}</textarea>
+        </div>
+        <button id="publishBtn" disabled>发送</button>
+        <div class="quick">
+          <button class="quickBtn" data-payload='{"cmd":"status","from":"mobile_h5"}'>STATUS</button>
+          <button class="quickBtn" data-payload='{"cmd":"buzzer","value":1,"from":"mobile_h5"}'>蜂鸣开</button>
+          <button class="quickBtn" data-payload='{"cmd":"buzzer","value":0,"from":"mobile_h5"}'>蜂鸣关</button>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="content">
+        <div id="log" class="log"></div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const dot = $("dot");
+    const statusText = $("status");
+    const broker = $("broker");
+    const clientId = $("clientId");
+    const connectBtn = $("connectBtn");
+    const disconnectBtn = $("disconnectBtn");
+    const publishBtn = $("publishBtn");
+    const payload = $("payload");
+    const logBox = $("log");
+    const pitchValue = $("pitchValue");
+    const rollValue = $("rollValue");
+    const yawValue = $("yawValue");
+    const fallValue = $("fallValue");
+    const fallCard = $("fallCard");
+    const lastUpdate = $("lastUpdate");
+    const hrValue = $("hrValue");
+    const spo2Value = $("spo2Value");
+    const ppgStatusValue = $("ppgStatusValue");
+
+    let client = null;
+
+    function pad(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    function nowTime() {
+      const d = new Date();
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function log(text) {
+      logBox.textContent += `[${nowTime()}] ${text}\n`;
+      logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function makeClientId() {
+      return `mobile_h5_${Date.now()}_${Math.random().toString(16).slice(2, 8)}`;
+    }
+
+    function setStatus(type, text) {
+      dot.className = "dot";
+      if (type === "on") dot.classList.add("on");
+      if (type === "err") dot.classList.add("err");
+      statusText.textContent = text;
+    }
+
+    function setConnected(connected) {
+      connectBtn.disabled = connected;
+      disconnectBtn.disabled = !connected;
+      publishBtn.disabled = !connected;
+      broker.disabled = connected;
+      clientId.disabled = connected;
+    }
+
+    function formatAngle(value) {
+      const num = Number(value);
+      return Number.isFinite(num) ? `${num.toFixed(2)}°` : "--";
+    }
+
+    function isTruthyFlag(value) {
+      return value === true || value === 1 || value === "true";
+    }
+
+    const ppgLatch = { hr: null, spo2: null };
+
+    function renderPpgPanel(liveHrOk, liveSpo2Ok) {
+      hrValue.textContent = ppgLatch.hr !== null ? `${Math.round(ppgLatch.hr)} BPM` : "-";
+      spo2Value.textContent = ppgLatch.spo2 !== null ? `${Math.round(ppgLatch.spo2)}%` : "-";
+
+      if (liveHrOk && liveSpo2Ok) {
+        ppgStatusValue.textContent = "有效";
+      } else if (liveHrOk || liveSpo2Ok) {
+        ppgStatusValue.textContent = "部分";
+      } else if (ppgLatch.hr !== null || ppgLatch.spo2 !== null) {
+        ppgStatusValue.textContent = "保持";
+      } else {
+        ppgStatusValue.textContent = "-";
+      }
+    }
+
+    function updatePanel(data) {
+      if (data.pitch === undefined && data.roll === undefined && data.yaw === undefined) {
+        // still allow HR-only updates below
+      } else {
+        pitchValue.textContent = formatAngle(data.pitch);
+        rollValue.textContent = formatAngle(data.roll);
+        yawValue.textContent = formatAngle(data.yaw);
+
+        const isFall = data.fall === true || data.fall === 1 || data.fall === "true";
+        fallCard.classList.toggle("alarm", isFall);
+        fallValue.textContent = isFall ? "已跌倒" : "正常";
+        lastUpdate.textContent = `最后更新：${nowTime()}${data.seq !== undefined ? `  序号：${data.seq}` : ""}`;
+      }
+
+      if (data.hr === undefined && data.spo2 === undefined) {
+        return;
+      }
+
+      const hrOk = isTruthyFlag(data.hr_valid);
+      const spo2Ok = isTruthyFlag(data.spo2_valid);
+      const hrNum = Number(data.hr);
+      const spo2Num = Number(data.spo2);
+
+      if (hrOk && Number.isFinite(hrNum) && hrNum > 0) {
+        ppgLatch.hr = hrNum;
+      }
+      if (spo2Ok && Number.isFinite(spo2Num) && spo2Num > 0) {
+        ppgLatch.spo2 = spo2Num;
+      }
+
+      renderPpgPanel(hrOk, spo2Ok);
+    }
+
+    function connect() {
+      if (!window.mqtt) {
+        setStatus("err", "库加载失败");
+        log("mqtt.js 未加载，请确认手机能访问外网。");
+        return;
+      }
+
+      const cid = clientId.value.trim() || makeClientId();
+      clientId.value = cid;
+      setStatus("", "连接中");
+      connectBtn.disabled = true;
+      log(`连接 ${broker.value.trim()}`);
+
+      client = mqtt.connect(broker.value.trim(), {
+        clientId: cid,
+        username: "mobile_h5",
+        password: "",
+        clean: true,
+        keepalive: 60,
+        connectTimeout: 10000,
+        reconnectPeriod: 3000,
+        protocolVersion: 4
+      });
+
+      client.on("connect", () => {
+        setConnected(true);
+        setStatus("on", "已连接");
+        log("连接成功。");
+        client.subscribe("ws63/001/up", { qos: 1 });
+        client.subscribe("ws63/001/status", { qos: 1 });
+      });
+
+      client.on("message", (topic, message) => {
+        const text = message.toString();
+        log(`${topic}: ${text}`);
+        try {
+          updatePanel(JSON.parse(text));
+        } catch {
+          // Status text is still kept in the log.
+        }
+      });
+
+      client.on("reconnect", () => {
+        setStatus("", "重连中");
+        log("正在重连。");
+      });
+
+      client.on("close", () => {
+        setConnected(false);
+        setStatus("", "已断开");
+      });
+
+      client.on("error", (err) => {
+        setStatus("err", "连接错误");
+        log(`错误：${err.message || err}`);
+      });
+    }
+
+    function disconnect() {
+      if (!client) return;
+      const old = client;
+      client = null;
+      old.end(true, {}, () => {
+        setConnected(false);
+        setStatus("", "未连接");
+        log("已断开。");
+      });
+    }
+
+    function publish() {
+      if (!client || !client.connected) {
+        log("未连接，无法发送。");
+        return;
+      }
+      client.publish("ws63/001/down", payload.value, { qos: 1, retain: false }, (err) => {
+        log(err ? `发送失败：${err.message || err}` : "已发送到 ws63/001/down。");
+      });
+    }
+
+    connectBtn.addEventListener("click", connect);
+    disconnectBtn.addEventListener("click", disconnect);
+    publishBtn.addEventListener("click", publish);
+
+    document.querySelectorAll(".quickBtn").forEach((button) => {
+      button.addEventListener("click", () => {
+        payload.value = JSON.stringify(JSON.parse(button.dataset.payload), null, 2);
+      });
+    });
+
+    clientId.value = makeClientId();
+    setConnected(false);
+    log("页面就绪。");
+  </script>
+</body>
+</html>

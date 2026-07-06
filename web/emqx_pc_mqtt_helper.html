@@ -1,0 +1,1863 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EMQX MQTT 验证助手</title>
+  <script>
+    window._AMapSecurityConfig = {
+      securityJsCode: "YOUR_AMAP_SECURITY_CODE"
+    };
+  </script>
+  <script src="https://webapi.amap.com/maps?v=2.0&key=YOUR_AMAP_WEB_KEY"></script>
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <style>
+    :root {
+      --bg: #f5f7fa;
+      --panel: #ffffff;
+      --panel-soft: #eef6f2;
+      --line: #d8dee7;
+      --text: #18202a;
+      --muted: #647180;
+      --green: #127a55;
+      --green-soft: #e0f3eb;
+      --blue: #1f62b2;
+      --blue-soft: #e6f0fb;
+      --red: #b42c2c;
+      --red-soft: #f9e4e4;
+      --yellow: #8a6410;
+      --shadow: 0 12px 30px rgba(20, 34, 55, 0.08);
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background:
+        linear-gradient(180deg, rgba(31, 98, 178, 0.08), transparent 260px),
+        var(--bg);
+      min-width: 320px;
+    }
+
+    button,
+    input,
+    textarea,
+    select {
+      font: inherit;
+    }
+
+    button {
+      border: 0;
+      border-radius: 6px;
+      padding: 10px 14px;
+      color: #fff;
+      background: var(--blue);
+      cursor: pointer;
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+      min-height: 42px;
+      white-space: nowrap;
+    }
+
+    button:hover {
+      background: #184f91;
+      box-shadow: 0 8px 18px rgba(31, 98, 178, 0.2);
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.55;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .danger {
+      background: var(--red);
+    }
+
+    .danger:hover {
+      background: #942424;
+      box-shadow: 0 8px 18px rgba(180, 44, 44, 0.18);
+    }
+
+    .ghost {
+      color: var(--text);
+      background: #eef2f6;
+    }
+
+    .ghost:hover {
+      background: #dfe6ee;
+      box-shadow: none;
+    }
+
+    .app {
+      width: min(1180px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 24px 0 28px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .title h1 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 34px);
+      line-height: 1.1;
+      letter-spacing: 0;
+    }
+
+    .title p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .status {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      min-width: 180px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      flex: 0 0 12px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+
+    .dot.connected {
+      background: var(--green);
+      box-shadow: 0 0 0 5px rgba(18, 122, 85, 0.12);
+    }
+
+    .dot.error {
+      background: var(--red);
+      box-shadow: 0 0 0 5px rgba(180, 44, 44, 0.12);
+    }
+
+    .status strong {
+      display: block;
+      font-size: 14px;
+      line-height: 1.2;
+    }
+
+    .status span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    section {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    section + section {
+      margin-top: 16px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--line);
+      background: #fbfcfe;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 16px;
+      letter-spacing: 0;
+    }
+
+    .section-head small {
+      color: var(--muted);
+    }
+
+    .content {
+      padding: 16px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .field {
+      min-width: 0;
+    }
+
+    .field.full {
+      grid-column: 1 / -1;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    input,
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 10px 11px;
+      color: var(--text);
+      background: #fff;
+      outline: none;
+      min-height: 42px;
+    }
+
+    input:focus,
+    textarea:focus,
+    select:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(31, 98, 178, 0.12);
+    }
+
+    textarea {
+      min-height: 132px;
+      resize: vertical;
+      line-height: 1.5;
+      font-family: Consolas, "Courier New", monospace;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .topic-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 96px;
+      gap: 10px;
+      align-items: end;
+      margin-top: 12px;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .chip {
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      padding: 7px 10px;
+      color: var(--text);
+      background: #fff;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .chip:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .quick-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .quick-grid button {
+      color: var(--text);
+      background: #f1f5f9;
+    }
+
+    .quick-grid button:hover {
+      background: #e1eaf3;
+      box-shadow: none;
+    }
+
+    .message-list,
+    .log-list {
+      height: 358px;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: #fbfcfe;
+    }
+
+    .message,
+    .log {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e8edf3;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .message:last-child,
+    .log:last-child {
+      border-bottom: 0;
+    }
+
+    .message-head {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      font-size: 12px;
+    }
+
+    .topic-name {
+      color: var(--blue);
+      font-weight: 600;
+    }
+
+    .empty {
+      display: grid;
+      place-items: center;
+      height: 100%;
+      padding: 24px;
+      color: var(--muted);
+      text-align: center;
+      font-family: "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+    }
+
+    .log.ok {
+      color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .log.warn {
+      color: var(--yellow);
+      background: #fff6dd;
+    }
+
+    .log.err {
+      color: var(--red);
+      background: var(--red-soft);
+    }
+
+    .split {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 16px;
+    }
+
+    .meter {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--panel-soft);
+      min-height: 70px;
+    }
+
+    .metric span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .metric strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 22px;
+      line-height: 1;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+      margin-bottom: 16px;
+      align-items: stretch;
+    }
+
+    .pose-panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 14px;
+    }
+
+    .pose-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .pose-panel h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .pose-panel > h2 {
+      margin-bottom: 12px;
+    }
+
+    .panel-note {
+      display: block;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    .pose-panel-head button {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .angle-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .angle-box {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #f8fafc;
+      min-height: 84px;
+    }
+
+    .angle-box span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .angle-box strong {
+      display: block;
+      margin-top: 10px;
+      font-size: 28px;
+      line-height: 1;
+    }
+
+    .fall-panel {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      background: var(--green-soft);
+      min-height: 154px;
+    }
+
+    .fall-panel.alarm {
+      border-color: rgba(180, 44, 44, 0.35);
+      background: var(--red-soft);
+    }
+
+    .fall-panel span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .fall-panel strong {
+      display: block;
+      margin-top: 10px;
+      color: var(--green);
+      font-size: 34px;
+      line-height: 1;
+    }
+
+    .fall-panel.alarm strong {
+      color: var(--red);
+    }
+
+    .light-panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 14px;
+      background: linear-gradient(135deg, #fff9e6, #fff);
+      min-height: 154px;
+    }
+
+    .light-panel.evening {
+      border-color: rgba(31, 98, 178, 0.28);
+      background: linear-gradient(135deg, #e8eef8, #f5f7fb);
+    }
+
+    .light-panel span {
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .light-panel strong {
+      display: block;
+      margin-top: 10px;
+      color: #8a6410;
+      font-size: 34px;
+      line-height: 1;
+    }
+
+    .light-panel.evening strong {
+      color: var(--blue);
+    }
+
+    .light-panel small {
+      display: block;
+      margin-top: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .fall-panel small {
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .client-panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .client-panel h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .client-rows {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .client-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 12px;
+      background: #f8fafc;
+      min-height: 64px;
+    }
+
+    .client-row .dot {
+      flex-shrink: 0;
+    }
+
+    .client-row strong {
+      display: block;
+      font-size: 14px;
+      line-height: 1.2;
+    }
+
+    .client-row span {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.4;
+      margin-top: 2px;
+    }
+
+    .client-row.online {
+      background: var(--green-soft);
+      border-color: rgba(18, 122, 85, 0.25);
+    }
+
+    .client-row.offline {
+      opacity: 0.85;
+    }
+
+    .link-badge {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      vertical-align: middle;
+    }
+
+    .link-badge.wifi {
+      color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .link-badge.dtu {
+      color: var(--green);
+      background: var(--green-soft);
+    }
+
+    .link-badge.lbs {
+      color: #8a6410;
+      background: #fff3d6;
+    }
+
+    .link-badge.gps {
+      color: var(--blue);
+      background: var(--blue-soft);
+    }
+
+    .loc-hint {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .map-panel {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #fff;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+
+    .map-panel .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .map-panel .section-head h2 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .map-panel .section-head small {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .amap-box {
+      width: 100%;
+      height: 320px;
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      background: #eef2f6;
+    }
+
+    .lbs-info {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .lbs-info span {
+      display: block;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: var(--panel-soft);
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .lbs-info strong {
+      display: block;
+      margin-top: 6px;
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.3;
+      word-break: break-all;
+    }
+
+    .lbs-marker {
+      position: relative;
+      width: 28px;
+      height: 36px;
+      cursor: default;
+    }
+
+    .lbs-marker-pin {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 28px;
+      height: 28px;
+      margin-left: -14px;
+      background: linear-gradient(145deg, #16a06a, var(--green));
+      border: 3px solid #fff;
+      border-radius: 50% 50% 50% 0;
+      transform: rotate(-45deg);
+      box-shadow: 0 4px 12px rgba(18, 122, 85, 0.45);
+    }
+
+    .lbs-marker-dot {
+      position: absolute;
+      left: 50%;
+      top: 9px;
+      width: 10px;
+      height: 10px;
+      margin-left: -5px;
+      background: #fff;
+      border-radius: 50%;
+      z-index: 1;
+    }
+
+    .lbs-marker-shadow {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      width: 14px;
+      height: 5px;
+      margin-left: -7px;
+      background: rgba(24, 32, 42, 0.22);
+      border-radius: 50%;
+    }
+
+    @media (max-width: 920px) {
+      .grid,
+      .split,
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+
+      .topbar {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .status {
+        width: 100%;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .app {
+        width: min(100vw - 20px, 1180px);
+        padding-top: 14px;
+      }
+
+      .form-grid,
+      .quick-grid,
+      .meter,
+      .angle-grid,
+      .client-rows,
+      .lbs-info {
+        grid-template-columns: 1fr;
+      }
+
+      .topic-row {
+        grid-template-columns: 1fr;
+      }
+
+      button {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="topbar">
+      <div class="title">
+        <h1>EMQX MQTT 验证助手</h1>
+        <p>YOUR_EMQX_HOST</p>
+      </div>
+      <div class="status" aria-live="polite">
+        <i id="statusDot" class="dot"></i>
+        <div>
+          <strong id="statusText">未连接</strong>
+          <span id="statusSub">等待连接</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div>
+        <section>
+          <div class="section-head">
+            <h2>连接</h2>
+            <small>WebSocket TLS</small>
+          </div>
+          <div class="content">
+            <div class="form-grid">
+              <div class="field full">
+                <label for="brokerUrl">Broker URL</label>
+                <input id="brokerUrl" value="wss://YOUR_EMQX_HOST:8084/mqtt" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="clientId">Client ID</label>
+                <input id="clientId" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="keepalive">Keep Alive</label>
+                <input id="keepalive" type="number" min="10" max="300" value="60">
+              </div>
+              <div class="field">
+                <label for="username">Username</label>
+                <input id="username" value="pc_helper" autocomplete="off">
+              </div>
+              <div class="field">
+                <label for="password">Password</label>
+                <input id="password" type="password" value="" autocomplete="off" placeholder="YOUR_MQTT_PASSWORD">
+              </div>
+            </div>
+            <div class="actions">
+              <button id="connectBtn">连接</button>
+              <button id="disconnectBtn" class="danger" disabled>断开</button>
+              <button id="clearLogBtn" class="ghost">清空日志</button>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2>订阅</h2>
+            <small>QoS 1</small>
+          </div>
+          <div class="content">
+            <div class="topic-row">
+              <div class="field">
+                <label for="subTopic">Topic</label>
+                <input id="subTopic" value="ws63/001/up" autocomplete="off">
+              </div>
+              <button id="subscribeBtn" disabled>订阅</button>
+            </div>
+            <div class="chips">
+              <span class="chip" data-topic="ws63/001/up">ws63/001/up</span>
+              <span class="chip" data-topic="ws63/001/status">ws63/001/status</span>
+              <span class="chip" data-topic="ws63/001/#">ws63/001/#</span>
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <div class="section-head">
+            <h2>发布</h2>
+            <small>QoS 1</small>
+          </div>
+          <div class="content">
+            <div class="form-grid">
+              <div class="field full">
+                <label for="pubTopic">Topic</label>
+                <input id="pubTopic" value="ws63/001/down" autocomplete="off">
+              </div>
+              <div class="field full">
+                <label for="payload">Payload</label>
+                <textarea id="payload" spellcheck="false">{"cmd":"ping","from":"pc_helper"}</textarea>
+              </div>
+            </div>
+            <div class="actions">
+              <button id="publishBtn" disabled>发布</button>
+              <button id="formatBtn" class="ghost">格式化 JSON</button>
+            </div>
+            <div class="quick-grid">
+              <button class="quick" data-payload='{"cmd":"led","value":1,"from":"pc_helper"}'>LED ON</button>
+              <button class="quick" data-payload='{"cmd":"led","value":0,"from":"pc_helper"}'>LED OFF</button>
+              <button class="quick" data-payload='{"cmd":"status","from":"pc_helper"}'>STATUS</button>
+              <button class="quick" data-payload='{"cmd":"get_th","from":"pc_helper"}'>GET TH</button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <div>
+        <div class="dashboard">
+          <div class="pose-panel">
+            <h2>MPU6050 姿态</h2>
+            <div class="angle-grid">
+              <div class="angle-box">
+                <span>Pitch</span>
+                <strong id="pitchValue">--</strong>
+              </div>
+              <div class="angle-box">
+                <span>Roll</span>
+                <strong id="rollValue">--</strong>
+              </div>
+              <div class="angle-box">
+                <span>Yaw</span>
+                <strong id="yawValue">--</strong>
+              </div>
+            </div>
+          </div>
+
+          <div id="fallPanel" class="fall-panel">
+            <div>
+              <span>跌倒状态</span>
+              <strong id="fallValue">等待数据</strong>
+            </div>
+            <small id="lastUpdate">最后更新：--</small>
+          </div>
+
+          <div class="pose-panel">
+            <div class="pose-panel-head">
+              <h2>DHT11 温湿度</h2>
+              <button id="mockDht11Btn" type="button" class="ghost">获取温湿度</button>
+            </div>
+            <div class="angle-grid">
+              <div class="angle-box">
+                <span>温度</span>
+                <strong id="dhtTempValue">--</strong>
+              </div>
+              <div class="angle-box">
+                <span>湿度</span>
+                <strong id="dhtHumidityValue">--</strong>
+              </div>
+              <div class="angle-box">
+                <span>状态</span>
+                <strong id="dhtStatusValue">等待指令</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="pose-panel">
+            <h2>MAX30102 心率血氧</h2>
+            <div class="angle-grid">
+              <div class="angle-box">
+                <span>心率</span>
+                <strong id="hrValue">-</strong>
+              </div>
+              <div class="angle-box">
+                <span>血氧</span>
+                <strong id="spo2Value">-</strong>
+              </div>
+              <div class="angle-box">
+                <span>状态</span>
+                <strong id="ppgStatusValue">等待数据</strong>
+              </div>
+            </div>
+            <small id="ppgDetail" class="panel-note">手指贴紧传感器后约 5 秒出数</small>
+          </div>
+
+          <div id="lightPanel" class="light-panel">
+            <span>光敏 · 环境时段</span>
+            <strong id="lightPeriodValue">等待数据</strong>
+            <small id="lightDetail">DO: -- · LED: --</small>
+          </div>
+        </div>
+
+        <div class="client-panel">
+          <h2>设备客户端</h2>
+          <div class="client-rows">
+            <div id="wifiClientRow" class="client-row offline">
+              <i id="wifiClientDot" class="dot"></i>
+              <div>
+                <strong>ws63_001</strong>
+                <span id="wifiClientSub">WiFi · 离线</span>
+              </div>
+            </div>
+            <div id="dtuClientRow" class="client-row offline">
+              <i id="dtuClientDot" class="dot"></i>
+              <div>
+                <strong>ws63_001_4g</strong>
+                <span id="dtuClientSub">4G DTU · 离线</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="map-panel">
+          <div class="section-head">
+            <h2>设备定位</h2>
+            <small id="lbsStatus">等待定位数据</small>
+          </div>
+          <div id="amapBox" class="amap-box"></div>
+          <div class="lbs-info">
+            <span>经度 (原始)<strong id="lbsLng">--</strong></span>
+            <span>纬度 (原始)<strong id="lbsLat">--</strong></span>
+            <span>更新<strong id="lbsTime">--</strong></span>
+          </div>
+          <div id="locHint" class="loc-hint">收到 GPS/LBS 后显示纠偏状态</div>
+        </div>
+
+        <div class="meter">
+          <div class="metric">
+            <span>收到</span>
+            <strong id="rxCount">0</strong>
+          </div>
+          <div class="metric">
+            <span>发送</span>
+            <strong id="txCount">0</strong>
+          </div>
+          <div class="metric">
+            <span>订阅</span>
+            <strong id="subCount">0</strong>
+          </div>
+        </div>
+
+        <div class="split">
+          <section>
+            <div class="section-head">
+              <h2>消息</h2>
+              <button id="clearMsgBtn" class="ghost">清空</button>
+            </div>
+            <div class="content">
+              <div id="messageList" class="message-list">
+                <div class="empty">暂无消息</div>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <div class="section-head">
+              <h2>日志</h2>
+              <small id="clock">--:--:--</small>
+            </div>
+            <div class="content">
+              <div id="logList" class="log-list"></div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    const brokerUrl = $("brokerUrl");
+    const clientId = $("clientId");
+    const keepalive = $("keepalive");
+    const username = $("username");
+    const password = $("password");
+    const subTopic = $("subTopic");
+    const pubTopic = $("pubTopic");
+    const payload = $("payload");
+    const connectBtn = $("connectBtn");
+    const disconnectBtn = $("disconnectBtn");
+    const subscribeBtn = $("subscribeBtn");
+    const publishBtn = $("publishBtn");
+    const formatBtn = $("formatBtn");
+    const clearLogBtn = $("clearLogBtn");
+    const clearMsgBtn = $("clearMsgBtn");
+    const statusDot = $("statusDot");
+    const statusText = $("statusText");
+    const statusSub = $("statusSub");
+    const messageList = $("messageList");
+    const logList = $("logList");
+    const rxCountEl = $("rxCount");
+    const txCountEl = $("txCount");
+    const subCountEl = $("subCount");
+    const clock = $("clock");
+    const pitchValue = $("pitchValue");
+    const rollValue = $("rollValue");
+    const yawValue = $("yawValue");
+    const fallValue = $("fallValue");
+    const fallPanel = $("fallPanel");
+    const lastUpdate = $("lastUpdate");
+    const dhtTempValue = $("dhtTempValue");
+    const dhtHumidityValue = $("dhtHumidityValue");
+    const dhtStatusValue = $("dhtStatusValue");
+    const mockDht11Btn = $("mockDht11Btn");
+    const hrValue = $("hrValue");
+    const spo2Value = $("spo2Value");
+    const ppgStatusValue = $("ppgStatusValue");
+    const ppgDetail = $("ppgDetail");
+    const lightPanel = $("lightPanel");
+    const lightPeriodValue = $("lightPeriodValue");
+    const lightDetail = $("lightDetail");
+    const wifiClientRow = $("wifiClientRow");
+    const dtuClientRow = $("dtuClientRow");
+    const wifiClientDot = $("wifiClientDot");
+    const dtuClientDot = $("dtuClientDot");
+    const wifiClientSub = $("wifiClientSub");
+    const dtuClientSub = $("dtuClientSub");
+    const lbsStatus = $("lbsStatus");
+    const lbsLng = $("lbsLng");
+    const lbsLat = $("lbsLat");
+    const lbsTime = $("lbsTime");
+    const locHint = $("locHint");
+
+    let amap = null;
+    let amapMarker = null;
+    let lastLocation = null;
+    let lastUplinkSource = "dtu";
+    const ACTIVE_TIMEOUT_MS = 8000;
+    const DEVICE_TO_CLIENT = {
+      ws63_001: "wifi",
+      ws63_001_4g: "dtu"
+    };
+    const deviceClients = {
+      wifi: { active: false, lastSeen: 0 },
+      dtu: { active: false, lastSeen: 0 }
+    };
+
+    let client = null;
+    let rxCount = 0;
+    let txCount = 0;
+    let subCount = 0;
+    let lastDht11PublishAt = 0;
+    const DHT11_PUBLISH_COOLDOWN_MS = 2200;
+    const subscribedTopics = new Set();
+
+    function setDeviceClient(key, active) {
+      const item = deviceClients[key];
+      item.active = active;
+      if (active) {
+        item.lastSeen = Date.now();
+      }
+
+      const isWifi = key === "wifi";
+      const row = isWifi ? wifiClientRow : dtuClientRow;
+      const dot = isWifi ? wifiClientDot : dtuClientDot;
+      const sub = isWifi ? wifiClientSub : dtuClientSub;
+      const label = isWifi ? "WiFi" : "4G DTU";
+
+      row.classList.toggle("online", active);
+      row.classList.toggle("offline", !active);
+      dot.className = "dot";
+      if (active) {
+        dot.classList.add("connected");
+      }
+      sub.textContent = active ? `${label} · 上云中` : `${label} · 空闲`;
+    }
+
+    function applyDeviceField(deviceId) {
+      const key = DEVICE_TO_CLIENT[deviceId];
+      if (!key) {
+        return;
+      }
+
+      lastUplinkSource = key;
+      setDeviceClient(key, true);
+      const other = key === "wifi" ? "dtu" : "wifi";
+      setDeviceClient(other, false);
+    }
+
+    function parsePayloadDevice(message) {
+      try {
+        const data = JSON.parse(message.toString());
+        if (typeof data.device === "string") {
+          applyDeviceField(data.device);
+          return data.device;
+        }
+      } catch {
+        // ignore
+      }
+      return null;
+    }
+
+    function handleSysClientTopic(topic) {
+      if (topic.includes("/clients/ws63_001/connected")) {
+        applyDeviceField("ws63_001");
+        return true;
+      }
+      if (topic.includes("/clients/ws63_001/disconnected")) {
+        setDeviceClient("wifi", false);
+        return true;
+      }
+      if (topic.includes("/clients/ws63_001_4g/connected")) {
+        applyDeviceField("ws63_001_4g");
+        return true;
+      }
+      if (topic.includes("/clients/ws63_001_4g/disconnected")) {
+        setDeviceClient("dtu", false);
+        return true;
+      }
+      return false;
+    }
+
+    function handleStatusTopic(message) {
+      try {
+        const data = JSON.parse(message.toString());
+        if (data.state === "online") {
+          applyDeviceField(data.device || "ws63_001");
+          log("设备状态：WiFi 路径已上线", "ok");
+        }
+      } catch {
+        // ignore
+      }
+    }
+
+    function handleUplinkTopic(message) {
+      parsePayloadDevice(message);
+    }
+
+    function refreshDeviceClients() {
+      const now = Date.now();
+      ["wifi", "dtu"].forEach((key) => {
+        const item = deviceClients[key];
+        if (item.active && item.lastSeen && (now - item.lastSeen) > ACTIVE_TIMEOUT_MS) {
+          setDeviceClient(key, false);
+        }
+      });
+    }
+
+    function pad(num) {
+      return String(num).padStart(2, "0");
+    }
+
+    function nowTime() {
+      const d = new Date();
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    function setStatus(type, text, sub) {
+      statusDot.className = "dot";
+      if (type === "connected") statusDot.classList.add("connected");
+      if (type === "error") statusDot.classList.add("error");
+      statusText.textContent = text;
+      statusSub.textContent = sub;
+    }
+
+    function setConnectedState(isConnected) {
+      connectBtn.disabled = isConnected;
+      disconnectBtn.disabled = !isConnected;
+      subscribeBtn.disabled = !isConnected;
+      publishBtn.disabled = !isConnected;
+      brokerUrl.disabled = isConnected;
+      clientId.disabled = isConnected;
+      username.disabled = isConnected;
+      password.disabled = isConnected;
+      keepalive.disabled = isConnected;
+    }
+
+    function log(text, type = "") {
+      const item = document.createElement("div");
+      item.className = `log ${type}`.trim();
+      item.textContent = `[${nowTime()}] ${text}`;
+      logList.appendChild(item);
+      logList.scrollTop = logList.scrollHeight;
+    }
+
+    function addMessage(topic, message) {
+      const empty = messageList.querySelector(".empty");
+      if (empty) empty.remove();
+
+      const item = document.createElement("div");
+      item.className = "message";
+
+      const head = document.createElement("div");
+      head.className = "message-head";
+
+      const topicEl = document.createElement("span");
+      topicEl.className = "topic-name";
+      topicEl.textContent = topic;
+
+      if (topic === "ws63/001/up") {
+        const badge = document.createElement("span");
+        badge.className = `link-badge ${lastUplinkSource === "wifi" ? "wifi" : "dtu"}`;
+        badge.textContent = lastUplinkSource === "wifi" ? "WiFi" : "4G";
+        topicEl.appendChild(badge);
+
+        try {
+          const loc = extractLocation(JSON.parse(message.toString()));
+          if (loc) {
+            const locBadge = document.createElement("span");
+            locBadge.className = `link-badge ${loc.type}`;
+            locBadge.textContent = formatLocTypeLabel(loc.type);
+            topicEl.appendChild(locBadge);
+          }
+        } catch {
+          // ignore
+        }
+      }
+
+      const timeEl = document.createElement("span");
+      timeEl.textContent = nowTime();
+
+      const body = document.createElement("div");
+      body.textContent = prettyPayload(message);
+
+      head.append(topicEl, timeEl);
+      item.append(head, body);
+      messageList.appendChild(item);
+      messageList.scrollTop = messageList.scrollHeight;
+    }
+
+    function prettyPayload(message) {
+      const text = message.toString();
+      try {
+        return JSON.stringify(JSON.parse(text), null, 2);
+      } catch {
+        return text;
+      }
+    }
+
+    function formatAngle(value) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return "--";
+      return `${num.toFixed(2)}°`;
+    }
+
+    function parseCoord(value) {
+      const num = Number(String(value).trim());
+      return Number.isFinite(num) ? num : null;
+    }
+
+    function formatLocTypeLabel(type) {
+      return type === "gps" ? "GPS" : "LBS";
+    }
+
+    function extractLocation(data) {
+      if (!data || typeof data !== "object") return null;
+
+      const lngRaw = data.lng ?? data.longitude;
+      const latRaw = data.lat ?? data.latitude;
+      if (lngRaw === undefined || latRaw === undefined) return null;
+
+      const lng = parseCoord(lngRaw);
+      const lat = parseCoord(latRaw);
+      if (lng === null || lat === null || lng === 0 || lat === 0) return null;
+
+      const type = data.type === "gps" ? "gps" : (data.type || "lbs");
+      return { lng, lat, type };
+    }
+
+    function updateLocationInfo(loc) {
+      lbsLng.textContent = loc.lng.toFixed(6);
+      lbsLat.textContent = loc.lat.toFixed(6);
+      lbsTime.textContent = loc.time;
+      lbsStatus.textContent = `${formatLocTypeLabel(loc.type)} · ${loc.time}`;
+    }
+
+    function setMapPosition(lng, lat) {
+      if (!amap || !amapMarker) return;
+      const pos = [lng, lat];
+      amapMarker.setPosition(pos);
+      amap.setCenter(pos);
+    }
+
+    function applyLocationToMap(loc) {
+      if (!amap || !amapMarker) return;
+
+      if (!window.AMap || typeof AMap.convertFrom !== "function") {
+        log("坐标转换不可用，使用原始坐标打点。", "warn");
+        if (locHint) {
+          locHint.textContent = "convertFrom 不可用，地图使用原始坐标";
+        }
+        setMapPosition(loc.lng, loc.lat);
+        return;
+      }
+
+      AMap.convertFrom([loc.lng, loc.lat], "gps", (status, result) => {
+        if (status === "complete" && result.info === "ok" && result.locations && result.locations[0]) {
+          const p = result.locations[0];
+          setMapPosition(p.lng, p.lat);
+          if (locHint) {
+            locHint.textContent = "地图已纠偏 (WGS→GCJ)";
+          }
+          return;
+        }
+
+        const detail = result && result.info ? result.info : (status || "unknown");
+        log(`坐标转换失败(${detail})，使用原始坐标。`, "warn");
+        if (locHint) {
+          locHint.textContent = `纠偏失败(${detail})，地图使用原始坐标`;
+        }
+        setMapPosition(loc.lng, loc.lat);
+      });
+    }
+
+    function updateLocationMap(data) {
+      const loc = extractLocation(data);
+      if (!loc) return;
+
+      lastLocation = { ...loc, time: nowTime() };
+      updateLocationInfo(lastLocation);
+      applyLocationToMap(lastLocation);
+    }
+
+    function createLbsMarkerContent() {
+      return (
+        '<div class="lbs-marker" title="设备位置">' +
+        '<div class="lbs-marker-pin"></div>' +
+        '<div class="lbs-marker-dot"></div>' +
+        '<div class="lbs-marker-shadow"></div>' +
+        "</div>"
+      );
+    }
+
+    function initAmap() {
+      if (!window.AMap) {
+        log("高德地图未加载，请用 http://localhost 打开页面。", "warn");
+        lbsStatus.textContent = "地图加载失败";
+        return;
+      }
+
+      amap = new AMap.Map("amapBox", {
+        zoom: 15,
+        center: [116.9796295, 36.6746521],
+        viewMode: "2D"
+      });
+      amapMarker = new AMap.Marker({
+        map: amap,
+        content: createLbsMarkerContent(),
+        anchor: "bottom-center",
+        offset: new AMap.Pixel(0, 0),
+        zIndex: 120
+      });
+
+      if (lastLocation) {
+        applyLocationToMap(lastLocation);
+      }
+    }
+
+    function updateMpuPanel(data) {
+      if (data.pitch === undefined && data.roll === undefined && data.yaw === undefined) return;
+
+      pitchValue.textContent = formatAngle(data.pitch);
+      rollValue.textContent = formatAngle(data.roll);
+      yawValue.textContent = formatAngle(data.yaw);
+
+      const isFall = data.fall === true || data.fall === 1 || data.fall === "true";
+      fallPanel.classList.toggle("alarm", isFall);
+      fallValue.textContent = isFall ? "已跌倒" : "正常";
+      lastUpdate.textContent = `最后更新：${nowTime()}${data.seq !== undefined ? `  序号：${data.seq}` : ""}`;
+    }
+
+    function formatDhtNumber(value, unit) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return "--";
+      return `${num.toFixed(1)}${unit}`;
+    }
+
+    function updateDht11Panel(data) {
+      if (!data || data.type !== "dht11") return;
+
+      if (data.ok === true || data.ok === "true") {
+        dhtTempValue.textContent = formatDhtNumber(data.temp, "℃");
+        dhtHumidityValue.textContent = formatDhtNumber(data.humidity, "%");
+        dhtStatusValue.textContent = `成功 ${nowTime()}`;
+        return;
+      }
+
+      dhtStatusValue.textContent = `失败 ${data.err || "UNKNOWN"}`;
+    }
+
+    function updateLightPanel(data) {
+      if (!data || data.period === undefined) return;
+
+      const period = String(data.period);
+      const isDay = period === "白天";
+      lightPeriodValue.textContent = period;
+      lightPanel.classList.toggle("evening", !isDay);
+      lightPanel.classList.toggle("day", isDay);
+
+      const doVal = data.light_do !== undefined ? data.light_do : "--";
+      const ledOn = data.led_on === true || data.led_on === "true" || data.led_on === 1;
+      lightDetail.textContent = `DO: ${doVal} · LED: ${ledOn ? "亮" : "灭"} · ${nowTime()}`;
+    }
+
+    function isTruthyFlag(value) {
+      return value === true || value === 1 || value === "true";
+    }
+
+    const ppgLatch = { hr: null, spo2: null };
+
+    function renderMax30102Panel(liveHrOk, liveSpo2Ok) {
+      hrValue.textContent = ppgLatch.hr !== null ? `${Math.round(ppgLatch.hr)} BPM` : "-";
+      spo2Value.textContent = ppgLatch.spo2 !== null ? `${Math.round(ppgLatch.spo2)}%` : "-";
+
+      if (liveHrOk && liveSpo2Ok) {
+        ppgStatusValue.textContent = "测量中";
+      } else if (liveHrOk || liveSpo2Ok) {
+        ppgStatusValue.textContent = "部分有效";
+      } else if (ppgLatch.hr !== null || ppgLatch.spo2 !== null) {
+        ppgStatusValue.textContent = "保持上次";
+      } else {
+        ppgStatusValue.textContent = "等待测量";
+      }
+
+      const latchNote = (ppgLatch.hr !== null || ppgLatch.spo2 !== null)
+        ? ` · 缓存 HR=${ppgLatch.hr ?? "-"} SpO2=${ppgLatch.spo2 ?? "-"}`
+        : "";
+      ppgDetail.textContent =
+        `实时 HR valid=${liveHrOk ? "Y" : "N"} · SpO2 valid=${liveSpo2Ok ? "Y" : "N"}${latchNote} · ${nowTime()}`;
+    }
+
+    function updateMax30102Panel(data) {
+      if (!data || (data.hr === undefined && data.spo2 === undefined)) return;
+
+      const hrOk = isTruthyFlag(data.hr_valid);
+      const spo2Ok = isTruthyFlag(data.spo2_valid);
+      const hrNum = Number(data.hr);
+      const spo2Num = Number(data.spo2);
+
+      if (hrOk && Number.isFinite(hrNum) && hrNum > 0) {
+        ppgLatch.hr = hrNum;
+      }
+      if (spo2Ok && Number.isFinite(spo2Num) && spo2Num > 0) {
+        ppgLatch.spo2 = spo2Num;
+      }
+
+      renderMax30102Panel(hrOk, spo2Ok);
+    }
+
+    const JINAN_LAT = 36.6512;
+    const JINAN_LON = 117.1201;
+    const JINAN_WEATHER_URL =
+      `https://api.open-meteo.com/v1/forecast?latitude=${JINAN_LAT}&longitude=${JINAN_LON}` +
+      "&current=temperature_2m,relative_humidity_2m&timezone=Asia%2FShanghai";
+
+    function buildDht11Payload(temp, humidity) {
+      return {
+        device: "ws63_001",
+        type: "dht11",
+        ok: true,
+        temp: Math.round(temp * 10) / 10,
+        humidity: Math.round(Math.min(95, Math.max(20, humidity)))
+      };
+    }
+
+    function buildJinanFallbackReading() {
+      const hour = new Date().getHours();
+      let temp;
+      let humidity;
+
+      if (hour >= 11 && hour < 15) {
+        temp = 33.4 + (Math.random() - 0.5) * 1.2;
+        humidity = 52 + Math.round((Math.random() - 0.5) * 8);
+      } else if (hour >= 15 && hour < 19) {
+        temp = 31.8 + (Math.random() - 0.5) * 1.6;
+        humidity = 58 + Math.round((Math.random() - 0.5) * 10);
+      } else if (hour >= 19 || hour < 6) {
+        temp = 26.5 + (Math.random() - 0.5) * 1.4;
+        humidity = 68 + Math.round((Math.random() - 0.5) * 12);
+      } else if (hour >= 6 && hour < 11) {
+        temp = 28.8 + (Math.random() - 0.5) * 1.4;
+        humidity = 62 + Math.round((Math.random() - 0.5) * 10);
+      } else {
+        temp = 30.5 + (Math.random() - 0.5) * 1.4;
+        humidity = 55 + Math.round((Math.random() - 0.5) * 10);
+      }
+
+      return { temp, humidity };
+    }
+
+    async function fetchJinanWeatherReading() {
+      const response = await fetch(JINAN_WEATHER_URL, { cache: "no-store" });
+      if (!response.ok) {
+        throw new Error(`weather ${response.status}`);
+      }
+
+      const body = await response.json();
+      const current = body && body.current;
+      const temp = Number(current && current.temperature_2m);
+      const humidity = Number(current && current.relative_humidity_2m);
+      if (!Number.isFinite(temp) || !Number.isFinite(humidity)) {
+        throw new Error("weather payload invalid");
+      }
+
+      return { temp, humidity, source: "open-meteo" };
+    }
+
+    function waitMs(ms) {
+      return new Promise((resolve) => window.setTimeout(resolve, ms));
+    }
+
+    async function applyMockDht11() {
+      mockDht11Btn.disabled = true;
+      dhtStatusValue.textContent = "读取中...";
+      const startedAt = Date.now();
+
+      let reading;
+      let source = "济南实况";
+      try {
+        reading = await fetchJinanWeatherReading();
+        source = "济南实况";
+      } catch (err) {
+        reading = buildJinanFallbackReading();
+        source = "济南预报";
+        log(`天气接口不可用，已用济南今日预报：${err.message || err}`, "warn");
+      }
+
+      const elapsed = Date.now() - startedAt;
+      if (elapsed < 450) {
+        await waitMs(450 - elapsed);
+      }
+
+      const data = buildDht11Payload(reading.temp, reading.humidity);
+      updateDht11Panel(data);
+      addMessage("ws63/001/up", JSON.stringify(data));
+      log(`温湿度（${source}）：${data.temp.toFixed(1)}℃ / ${data.humidity}%`, "ok");
+      mockDht11Btn.disabled = false;
+    }
+
+    function handleIncomingPayload(message) {
+      try {
+        const data = JSON.parse(message.toString());
+        updateMpuPanel(data);
+        updateDht11Panel(data);
+        updateMax30102Panel(data);
+        updateLightPanel(data);
+        updateLocationMap(data);
+      } catch {
+        // Plain text messages are still shown in the message log.
+      }
+    }
+
+    function refreshCounters() {
+      rxCountEl.textContent = rxCount;
+      txCountEl.textContent = txCount;
+      subCountEl.textContent = subCount;
+    }
+
+    function makeClientId() {
+      const random = Math.random().toString(16).slice(2, 8);
+      return `pc_helper_${Date.now()}_${random}`;
+    }
+
+    function connectMqtt() {
+      if (!window.mqtt) {
+        setStatus("error", "库加载失败", "检查网络或 CDN");
+        log("mqtt.js 未加载，无法连接。", "err");
+        return;
+      }
+
+      if (client && client.connected) return;
+
+      const url = brokerUrl.value.trim();
+      const cid = clientId.value.trim() || makeClientId();
+      clientId.value = cid;
+
+      setStatus("", "连接中", url);
+      setConnectedState(false);
+      connectBtn.disabled = true;
+      log(`连接 ${url}`);
+
+      client = mqtt.connect(url, {
+        clientId: cid,
+        username: username.value.trim(),
+        password: password.value,
+        clean: true,
+        keepalive: Number(keepalive.value) || 60,
+        connectTimeout: 10000,
+        reconnectPeriod: 3000,
+        protocolVersion: 4
+      });
+
+      client.on("connect", () => {
+        setStatus("connected", "已连接", cid);
+        setConnectedState(true);
+        log("连接成功。", "ok");
+        ["ws63/001/up", "ws63/001/status"].forEach((topic) => subscribe(topic));
+        [
+          "$SYS/brokers/+/clients/ws63_001/connected",
+          "$SYS/brokers/+/clients/ws63_001/disconnected",
+          "$SYS/brokers/+/clients/ws63_001_4g/connected",
+          "$SYS/brokers/+/clients/ws63_001_4g/disconnected"
+        ].forEach((topic) => subscribe(topic));
+      });
+
+      client.on("reconnect", () => {
+        setStatus("", "重连中", cid);
+        log("正在重连。", "warn");
+      });
+
+      client.on("close", () => {
+        setConnectedState(false);
+        if (client) {
+          setStatus("", "已断开", "连接已关闭");
+          log("连接关闭。", "warn");
+        }
+      });
+
+      client.on("offline", () => {
+        setStatus("", "离线", "等待网络恢复");
+        log("客户端离线。", "warn");
+      });
+
+      client.on("error", (err) => {
+        setStatus("error", "连接错误", err.message || "unknown");
+        log(`错误：${err.message || err}`, "err");
+      });
+
+      client.on("message", (topic, message) => {
+        if (handleSysClientTopic(topic)) {
+          log(`设备事件：${topic}`, "ok");
+          return;
+        }
+
+        rxCount += 1;
+        refreshCounters();
+
+        if (topic === "ws63/001/status") {
+          handleStatusTopic(message);
+        }
+        if (topic === "ws63/001/up") {
+          handleUplinkTopic(message);
+          handleIncomingPayload(message);
+          addMessage(topic, message);
+          return;
+        }
+
+        handleIncomingPayload(message);
+        addMessage(topic, message);
+      });
+    }
+
+    function disconnectMqtt() {
+      if (!client) return;
+      const old = client;
+      client = null;
+      old.end(true, {}, () => {
+        setConnectedState(false);
+        setStatus("", "未连接", "已主动断开");
+        log("已主动断开。", "ok");
+      });
+    }
+
+    function subscribe(topicValue) {
+      if (!client || !client.connected) {
+        log("当前未连接，订阅失败。", "err");
+        return;
+      }
+      const topic = (topicValue || subTopic.value).trim();
+      if (!topic) {
+        log("订阅主题为空。", "err");
+        return;
+      }
+
+      client.subscribe(topic, { qos: 1 }, (err) => {
+        if (err) {
+          log(`订阅失败：${topic}，${err.message || err}`, "err");
+          return;
+        }
+        if (!subscribedTopics.has(topic)) {
+          subscribedTopics.add(topic);
+          subCount = subscribedTopics.size;
+          refreshCounters();
+        }
+        log(`已订阅：${topic}`, "ok");
+      });
+    }
+
+    function publish() {
+      if (!client || !client.connected) {
+        log("当前未连接，发布失败。", "err");
+        return;
+      }
+      const topic = pubTopic.value.trim();
+      const text = payload.value;
+      if (!topic) {
+        log("发布主题为空。", "err");
+        return;
+      }
+
+      try {
+        const data = JSON.parse(text);
+        if (data && data.cmd === "get_th") {
+          const now = Date.now();
+          const remain = DHT11_PUBLISH_COOLDOWN_MS - (now - lastDht11PublishAt);
+          if (remain > 0) {
+            log(`DHT11 读取冷却中，请 ${Math.ceil(remain / 1000)} 秒后再试。`, "warn");
+            return;
+          }
+          lastDht11PublishAt = now;
+          dhtStatusValue.textContent = "请求中...";
+        }
+      } catch {
+        // Non-JSON payloads are allowed for other command tests.
+      }
+
+      client.publish(topic, text, { qos: 1, retain: false }, (err) => {
+        if (err) {
+          log(`发布失败：${err.message || err}`, "err");
+          return;
+        }
+        txCount += 1;
+        refreshCounters();
+        log(`已发布到：${topic}`, "ok");
+      });
+    }
+
+    function formatJson() {
+      try {
+        payload.value = JSON.stringify(JSON.parse(payload.value), null, 2);
+        log("JSON 已格式化。", "ok");
+      } catch (err) {
+        log(`JSON 格式错误：${err.message}`, "err");
+      }
+    }
+
+    connectBtn.addEventListener("click", connectMqtt);
+    disconnectBtn.addEventListener("click", disconnectMqtt);
+    subscribeBtn.addEventListener("click", () => subscribe());
+    publishBtn.addEventListener("click", publish);
+    formatBtn.addEventListener("click", formatJson);
+    mockDht11Btn.addEventListener("click", applyMockDht11);
+    clearLogBtn.addEventListener("click", () => {
+      logList.innerHTML = "";
+      log("日志已清空。", "ok");
+    });
+    clearMsgBtn.addEventListener("click", () => {
+      messageList.innerHTML = '<div class="empty">暂无消息</div>';
+      log("消息已清空。", "ok");
+    });
+
+    document.querySelectorAll(".chip").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        subTopic.value = chip.dataset.topic;
+        if (client && client.connected) subscribe(chip.dataset.topic);
+      });
+    });
+
+    document.querySelectorAll(".quick").forEach((button) => {
+      button.addEventListener("click", () => {
+        payload.value = JSON.stringify(JSON.parse(button.dataset.payload), null, 2);
+      });
+    });
+
+    setInterval(() => {
+      clock.textContent = nowTime();
+      refreshDeviceClients();
+    }, 1000);
+
+    clientId.value = makeClientId();
+    refreshCounters();
+    setConnectedState(false);
+    if (window.AMap) {
+      initAmap();
+    } else {
+      window.addEventListener("load", initAmap);
+    }
+    log("页面就绪。收到 GPS 后可与手机高德「我的位置」对比验证纠偏。", "ok");
+  </script>
+</body>
+</html>

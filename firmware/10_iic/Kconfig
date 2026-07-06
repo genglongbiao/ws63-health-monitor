@@ -1,0 +1,104 @@
+#===============================================================================
+# @brief    Kconfig for 10_iic dual-board SLE key / master.
+#===============================================================================
+
+choice
+    prompt "Board role for dual-board SLE key"
+    default BOARD_ROLE_MASTER
+    config BOARD_ROLE_MASTER
+        bool "Master board (SLE Server + MPU + MQTT + UART1 log)"
+    config BOARD_ROLE_KEY
+        bool "Key board (SLE Client + button only)"
+endchoice
+
+config SUPPORT_SLE_PERIPHERAL
+    bool
+    default y if BOARD_ROLE_MASTER
+
+config SUPPORT_SLE_CENTRAL
+    bool
+    default y if BOARD_ROLE_KEY
+
+config SLE_UART_BUS
+    int
+    prompt "UART bus for SLE output (1=UART1 log/Type-C)"
+    default 1
+    depends on BOARD_ROLE_MASTER
+
+config UART_TXD_PIN
+    int
+    prompt "UART TX pin (S_AGPIO12=44, same as log UART)"
+    default 44
+    depends on BOARD_ROLE_MASTER
+
+config UART_RXD_PIN
+    int
+    prompt "UART RX pin (S_AGPIO13=45, same as log UART)"
+    default 45
+    depends on BOARD_ROLE_MASTER
+
+config SLE_KEY_BUTTON_GPIO
+    int
+    prompt "External button GPIO pin"
+    default 14
+    depends on BOARD_ROLE_KEY
+
+config JQ8900_VPP_GPIO
+    int
+    prompt "JQ8900 one-wire VPP GPIO (module pin 36)"
+    default 12
+    depends on !BOARD_ROLE_KEY
+
+config JQ8900_BUSY_GPIO
+    int
+    prompt "JQ8900 BUSY GPIO (module pin 7, high=playing)"
+    default 13
+    depends on !BOARD_ROLE_KEY
+
+config DHT11_DATA_GPIO
+    int
+    prompt "DHT11 DATA GPIO (board pin 8)"
+    default 14
+    depends on !BOARD_ROLE_KEY
+
+config LIGHT_SENSOR_GPIO
+    int
+    prompt "Light sensor DO GPIO (default GPIO14, board pin 8)"
+    default 14
+    depends on !BOARD_ROLE_KEY
+
+config LIGHT_SENSOR_PIN_MODE
+    int
+    prompt "Light sensor pin mux mode (GPIO14 default 0)"
+    default 0
+    depends on !BOARD_ROLE_KEY
+
+config LED_CTRL_GPIO
+    int
+    prompt "3W LED module S GPIO (board pin 34, GPIO10)"
+    default 10
+    depends on !BOARD_ROLE_KEY
+
+config LED_CTRL_PIN_MODE
+    int
+    prompt "3W LED pin mux mode (GPIO10 default 0)"
+    default 0
+    depends on !BOARD_ROLE_KEY
+
+config LED_ACTIVE_HIGH
+    bool
+    prompt "LED S pin active high (S high turns LED on)"
+    default y
+    depends on !BOARD_ROLE_KEY
+
+config LIGHT_SENSOR_DARK_IS_LOW
+    bool
+    prompt "Light sensor dark=LOW (check if cover sensor still shows DO=0)"
+    default n
+    depends on !BOARD_ROLE_KEY
+
+config MAX30102_INT_GPIO
+    int
+    prompt "MAX30102 INT GPIO (default GPIO2)"
+    default 2
+    depends on !BOARD_ROLE_KEY

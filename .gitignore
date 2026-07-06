@@ -1,0 +1,10 @@
+# User secrets (keep local copy out of git if you put real credentials here)
+firmware/10_iic/config/app_config.h
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
