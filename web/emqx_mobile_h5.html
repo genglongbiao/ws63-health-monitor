@@ -351,7 +351,7 @@
       <div class="content form">
         <div>
           <label for="broker">Broker URL</label>
-          <input id="broker" value="wss://q6fd6811.ala.cn-hangzhou.emqxsl.cn:8084/mqtt">
+          <input id="broker" value="wss://YOUR_EMQX_HOST:8084/mqtt">
         </div>
         <div>
           <label for="clientId">Client ID</label>
@@ -522,7 +522,7 @@
       client = mqtt.connect(broker.value.trim(), {
         clientId: cid,
         username: "mobile_h5",
-        password: "123456",
+        password: "",
         clean: true,
         keepalive: 60,
         connectTimeout: 10000,

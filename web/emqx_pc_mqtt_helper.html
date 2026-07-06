@@ -6,10 +6,10 @@
   <title>EMQX MQTT 验证助手</title>
   <script>
     window._AMapSecurityConfig = {
-      securityJsCode: "6913ce5cd574db9a0c8923a0b62bf490"
+      securityJsCode: "YOUR_AMAP_SECURITY_CODE"
     };
   </script>
-  <script src="https://webapi.amap.com/maps?v=2.0&key=8d5b5a3308306a430f4f6cf65c7d1dbc"></script>
+  <script src="https://webapi.amap.com/maps?v=2.0&key=YOUR_AMAP_WEB_KEY"></script>
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
   <style>
     :root {
@@ -806,7 +806,7 @@
     <div class="topbar">
       <div class="title">
         <h1>EMQX MQTT 验证助手</h1>
-        <p>q6fd6811.ala.cn-hangzhou.emqxsl.cn</p>
+        <p>YOUR_EMQX_HOST</p>
       </div>
       <div class="status" aria-live="polite">
         <i id="statusDot" class="dot"></i>
@@ -828,7 +828,7 @@
             <div class="form-grid">
               <div class="field full">
                 <label for="brokerUrl">Broker URL</label>
-                <input id="brokerUrl" value="wss://q6fd6811.ala.cn-hangzhou.emqxsl.cn:8084/mqtt" autocomplete="off">
+                <input id="brokerUrl" value="wss://YOUR_EMQX_HOST:8084/mqtt" autocomplete="off">
               </div>
               <div class="field">
                 <label for="clientId">Client ID</label>
@@ -844,7 +844,7 @@
               </div>
               <div class="field">
                 <label for="password">Password</label>
-                <input id="password" type="password" value="123456" autocomplete="off">
+                <input id="password" type="password" value="" autocomplete="off" placeholder="YOUR_MQTT_PASSWORD">
               </div>
             </div>
             <div class="actions">
